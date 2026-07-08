@@ -1,5 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { EnvironmentSnapshot, PetSensorService } from '../common/services/PetSensorService';
+import { CommonConstants } from '../common/constants/CommonConstants';
 import { PetModel } from '../common/models/PetModel';
 
 @Entry
@@ -10,9 +11,11 @@ struct SensorPanelPage {
   @State refreshBtnScale: number = 1;
   @State snapshot: EnvironmentSnapshot = PetSensorService.getLatest();
   @State impactText: string = '';
+  @State refreshing: boolean = false;
+  @State refreshTip: string = '';
 
   aboutToAppear(): void {
-    this.refreshSnapshot();
+    void this.refreshSnapshot();
   }
 
   private formatTime(timestamp: number): string {
@@ -23,9 +26,56 @@ struct SensorPanelPage {
     return `${date.getMonth() + 1}月${date.getDate()}日 ${date.getHours()}:${date.getMinutes().toString().padStart(2, '0')}`;
   }
 
-  private refreshSnapshot(): void {
-    this.snapshot = PetSensorService.sample();
-    this.impactText = PetSensorService.applyEnvironmentImpact(this.pet, this.snapshot);
+  private resolveSourceLabel(): string {
+    if (this.snapshot.source === 'device') {
+      return '真实数据（WS63 上报）';
+    }
+    if (this.snapshot.source === 'dev') {
+      return '开发者覆盖';
+    }
+    return '模拟数据';
+  }
+
+  private resolveTempStatus(): string {
+    if (this.snapshot.temperature >= CommonConstants.TEMP_TOO_HIGH) {
+      return '过高';
+    }
+    if (this.snapshot.temperature > 35) {
+      return '偏热';
+    }
+    if (this.snapshot.temperature < 10) {
+      return '偏冷';
+    }
+    return '正常';
+  }
+
+  private resolveHumidityStatus(): string {
+    if (this.snapshot.humidity >= CommonConstants.HUMIDITY_TOO_HIGH) {
+      return '过高';
+    }
+    if (this.snapshot.humidity > 70) {
+      return '偏潮';
+    }
+    if (this.snapshot.humidity < 30) {
+      return '偏干';
+    }
+    return '适宜';
+  }
+
+  private async refreshSnapshot(): Promise<void> {
+    if (this.refreshing) {
+      return;
+    }
+    this.refreshing = true;
+    this.refreshTip = '正在读取环境数据...';
+    try {
+      const result = await PetSensorService.fetchFromDevice();
+      this.snapshot = result.snapshot;
+      this.impactText = PetSensorService.applyEnvironmentImpact(this.pet, this.snapshot);
+      this.refreshTip = result.message;
+    } finally {
+      this.refreshing = false;
+    }
   }
 
   @Builder
@@ -82,7 +132,7 @@ struct SensorPanelPage {
       .padding({ left: 16, right: 16, top: 16 });
 
       Row() {
-        Text('南向设备：模拟在线')
+        Text(`数据来源：${this.resolveSourceLabel()}`)
           .fontSize(13)
           .fontColor('rgba(255,255,255,0.82)');
         Blank();
@@ -94,8 +144,8 @@ struct SensorPanelPage {
       .padding({ left: 16, right: 16, top: 8, bottom: 2 });
 
       Row({ space: 10 }) {
-        this.DataCard('温度', `${this.snapshot.temperature}°C`, this.snapshot.temperature > 35 ? '偏热' : '正常')
-        this.DataCard('湿度', `${this.snapshot.humidity}%`, this.snapshot.humidity > 80 ? '偏潮' : '适宜')
+        this.DataCard('温度', `${this.snapshot.temperature}°C`, this.resolveTempStatus())
+        this.DataCard('湿度', `${this.snapshot.humidity}%`, this.resolveHumidityStatus())
       }
       .width('100%')
       .padding({ left: 16, right: 16 });
@@ -132,13 +182,21 @@ struct SensorPanelPage {
       .backgroundColor('#31404D')
       .borderRadius(16);
 
-      Button('刷新环境数据')
+      if (this.refreshTip.length > 0) {
+        Text(this.refreshTip)
+          .fontSize(12)
+          .fontColor('#8FD9EF')
+          .padding({ left: 16, right: 16 });
+      }
+
+      Button(this.refreshing ? '读取中...' : '刷新环境数据')
         .width('88%')
         .height(48)
         .backgroundColor('#0894BD')
         .fontColor('#FFFFFF')
         .fontSize(15)
         .borderRadius(14)
+        .enabled(!this.refreshing)
         .scale({ x: this.refreshBtnScale, y: this.refreshBtnScale })
         .animation({ duration: 150 })
         .onTouch((event: TouchEvent) => {
@@ -150,7 +208,7 @@ struct SensorPanelPage {
           }
         })
         .onClick(() => {
-          this.refreshSnapshot();
+          void this.refreshSnapshot();
         })
         .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.95 });
 

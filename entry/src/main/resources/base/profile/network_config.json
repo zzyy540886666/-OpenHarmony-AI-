@@ -1,0 +1,39 @@
+{
+  "network-security-config": {
+    "domain-config": [
+      {
+        "cleartextTraffic": true,
+        "domains": [
+          {
+            "include-subdomains": false,
+            "name": "10.49.160.99"
+          },
+          {
+            "include-subdomains": false,
+            "name": "10.155.195.99"
+          },
+          {
+            "include-subdomains": false,
+            "name": "10.107.153.99"
+          },
+          {
+            "include-subdomains": false,
+            "name": "192.168.191.1"
+          },
+          {
+            "include-subdomains": false,
+            "name": "192.168.79.1"
+          },
+          {
+            "include-subdomains": false,
+            "name": "localhost"
+          },
+          {
+            "include-subdomains": false,
+            "name": "127.0.0.1"
+          }
+        ]
+      }
+    ]
+  }
+}

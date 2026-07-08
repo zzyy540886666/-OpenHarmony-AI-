@@ -65,9 +65,8 @@ struct ChatPage {
     this.pet.currentSpeech = replyText;
     const textVoiceResult: PetVoiceSynthesisResult = this.cuteVoiceService.synthesizeSpeech(this.pet, replyText);
     this.appendMessage('宠物', replyText, 'pet');
-    this.appendMessage('宠物', textVoiceResult.displayText, 'pet-voice');
     this.stage = '语音播报';
-    this.stageDetail = `文字语音：${textVoiceResult.displayText}`;
+    this.stageDetail = `配音：${textVoiceResult.voiceRole}·${textVoiceResult.voiceText}`;
     this.inputText = '';
   }
 
@@ -108,10 +107,7 @@ struct ChatPage {
     }
 
     this.appendDialogue(result.transcript, result.reply);
-    if (result.voiceOutput.length > 0) {
-      this.appendMessage('宠物', result.voiceOutput, 'voice-output');
-      this.stageDetail = result.voiceOutput;
-    }
+    this.stageDetail = `配音：${result.voiceRole}·${result.voiceOutput}`;
   }
 
   @Builder

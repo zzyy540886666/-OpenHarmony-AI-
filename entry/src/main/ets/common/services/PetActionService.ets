@@ -60,7 +60,7 @@ export class PetActionService {
 
   static resetToIdle(pet: PetModel): void {
     pet.currentAction = 'idle';
-    pet.currentSpeech = '\u4e3b\u4eba\uff0c\u6211\u4f1a\u4e00\u76f4\u966a\u7740\u4f60';
+    pet.currentSpeech = '';
   }
 
   static resolveMotion(action: PetActionType): PetMotionProfile {
@@ -193,22 +193,22 @@ export class PetActionService {
   private static resolveActionDescriptor(action: PetActionType): PetActionDescriptor {
     switch (action) {
       case 'interact':
-        return { action: 'interact', speech: '\u4f60\u7684\u89e6\u6478\u597d\u6e29\u67d4', autoResetDelay: 1800 };
+        return { action: 'interact', speech: '', autoResetDelay: 1800 };
       case 'play':
-        return { action: 'play', speech: '\u4e00\u8d77\u73a9\u4e00\u4f1a\u5427', autoResetDelay: 2800 };
+        return { action: 'play', speech: '', autoResetDelay: 2800 };
       case 'eat':
-        return { action: 'eat', speech: '\u597d\u9999\uff0c\u6211\u5f00\u52a8\u5566', autoResetDelay: 2600 };
+        return { action: 'eat', speech: '', autoResetDelay: 3600 };
       case 'chat':
-        return { action: 'chat', speech: '\u6211\u5728\u8ba4\u771f\u542c\u4f60\u8bf4\u8bdd', autoResetDelay: 2600 };
+        return { action: 'chat', speech: '', autoResetDelay: 2600 };
       case 'sleep':
-        return { action: 'sleep', speech: '\u6211\u5148\u772f\u4e00\u4f1a', autoResetDelay: 3200 };
+        return { action: 'sleep', speech: '', autoResetDelay: 3200 };
       case 'train':
-        return { action: 'train', speech: '\u8fd9\u4e2a\u6307\u4ee4\u6211\u8bb0\u4f4f\u5566', autoResetDelay: 2600 };
+        return { action: 'train', speech: '', autoResetDelay: 2600 };
       case 'bath':
-        return { action: 'bath', speech: '\u597d\u5427\uff0c\u6d17\u5b8c\u8eab\u4e0a\u9999\u9999\u7684', autoResetDelay: 2800 };
+        return { action: 'bath', speech: '', autoResetDelay: 2800 };
       case 'idle':
       default:
-        return { action: 'idle', speech: '\u4e3b\u4eba\uff0c\u6211\u5728\u8fd9\u91cc', autoResetDelay: 0 };
+        return { action: 'idle', speech: '', autoResetDelay: 0 };
     }
   }
 

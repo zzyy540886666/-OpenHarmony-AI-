@@ -1,7 +1,8 @@
-export type PetActionType = 'idle' | 'interact' | 'play' | 'eat' | 'chat' | 'sleep' | 'train' | 'bath';
+export type PetActionType = 'idle' | 'interact' | 'play' | 'eat' | 'chat' | 'sleep' | 'train' | 'bath' | 'hot' | 'wet';
 export type PetEmotion = '平静' | '快乐' | '兴奋' | '焦虑' | '悲伤' | '困倦';
 export type PetGrowthStage = '初识期' | '熟悉期' | '亲密期' | '默契期';
 export type MemoryType = '对话记忆' | '语义记忆' | '长期记忆' | '情感记忆' | '行为记忆';
+export type PetPersonalityLabel = '活泼' | '胆小' | '温顺' | '好奇' | '独立' | '调皮' | '黏人';
 
 @Observed
 export class PetAttributes {
@@ -84,7 +85,7 @@ export class PetModel {
   growthStage: PetGrowthStage = '初识期';
 
   currentAction: PetActionType = 'idle';
-  currentSpeech: string = '主人，你回来啦';
+  currentSpeech: string = '';
   image: Resource = $r('app.media.pet_duck_full');
   modelPath: string = '';
   actionVersion: number = 0;
@@ -107,5 +108,38 @@ export class PetModel {
     if (modelPath) {
       this.modelPath = modelPath;
     }
+  }
+
+  /**
+   * 由性格数值推导性格标签：取最突出的特质组合
+   */
+  resolvePersonalityLabel(): PetPersonalityLabel {
+    const p: PetPersonality = this.personality;
+    // 活泼：cheerful 高 + naughty 中
+    if (p.cheerful >= 60 && p.naughty >= 40) {
+      return '活泼';
+    }
+    // 黏人：warmth 高 + independence 低
+    if (p.warmth >= 65 && p.independence < 50) {
+      return '黏人';
+    }
+    // 胆小：independence 低 + curiosity 低 + cheerful 低
+    if (p.cheerful < 45 && p.curiosity < 50) {
+      return '胆小';
+    }
+    // 好奇：curiosity 最高
+    if (p.curiosity >= 60 && p.curiosity >= p.cheerful && p.curiosity >= p.warmth) {
+      return '好奇';
+    }
+    // 调皮：naughty 突出
+    if (p.naughty >= 55) {
+      return '调皮';
+    }
+    // 独立：independence 最高
+    if (p.independence >= 60 && p.independence >= p.warmth) {
+      return '独立';
+    }
+    // 温顺：默认
+    return '温顺';
   }
 }

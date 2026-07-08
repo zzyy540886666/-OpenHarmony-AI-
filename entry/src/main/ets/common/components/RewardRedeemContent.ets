@@ -115,7 +115,7 @@ export struct RewardRedeemContent {
       PetLifecycleService.addMemory(this.pet, '长期记忆', `${this.pet.name}兑换了${item.title}，这是一次值得保存的奖励记录`);
     }
 
-    this.pet.currentSpeech = `我兑换了${item.title}，谢谢主人一直陪我成长`;
+    this.pet.currentSpeech = '';
     PetLifecycleService.updateEmotionAndStage(this.pet);
     PetLifecycleService.unlockAchievement(this.pet, 'first_reward', '首次兑换', '完成第一次奖励兑换');
   }

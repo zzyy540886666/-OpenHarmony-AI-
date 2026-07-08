@@ -25,13 +25,13 @@ struct DreamDiaryPage {
   private viewYesterdayDream(): void {
     const yesterdayDream: PetDreamRecord | null = this.findYesterdayDream();
     if (yesterdayDream !== null) {
-      this.pet.currentSpeech = `昨天我梦见了：${yesterdayDream.title}`;
+      this.pet.currentSpeech = '';
       return;
     }
 
     const yesterdayTime: number = Date.now() - 24 * 60 * 60 * 1000;
     const dream: PetDreamRecord = PetAiService.generateDream(this.pet, yesterdayTime);
-    this.pet.currentSpeech = `我把昨天的梦境整理好了：${dream.title}`;
+    this.pet.currentSpeech = '';
   }
 
   @Builder

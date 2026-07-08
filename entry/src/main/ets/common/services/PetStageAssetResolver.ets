@@ -70,12 +70,12 @@ export class PetStageAssetResolver {
 
     if (modelPath.includes('cat_default')) {
       return {
-        image: $r('app.media.cat_idle_01'),
-        width: 252,
-        height: 316,
-        shadowWidth: 156,
-        shadowOpacity: 0.2,
-        stageHeight: 360
+        image: $r('app.media.cat_head'),
+        width: 270,
+        height: 328,
+        shadowWidth: 160,
+        shadowOpacity: 0.16,
+        stageHeight: 380
       };
     }
 

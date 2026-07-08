@@ -4,18 +4,19 @@ import { CommonConstants } from '../constants/CommonConstants';
 @Component
 export struct PetStatusBar {
   @ObjectLink attributes: PetAttributes;
+  @Prop personalityLabel: string = '温顺';
 
   build() {
     Column({ space: 8 }) {
       Row({ space: CommonConstants.SPACE_12 }) {
-        this.AttributeItem('健康', this.attributes.health)
-        this.AttributeItem('心情', this.attributes.mood)
-        this.AttributeItem('精力', this.attributes.energy)
+        this.AttributeItem('健康', `${this.attributes.health}`)
+        this.AttributeItem('心情', `${this.attributes.mood}`)
+        this.AttributeItem('精力', `${this.attributes.energy}`)
       }
       Row({ space: CommonConstants.SPACE_12 }) {
-        this.AttributeItem('亲密', this.attributes.intimacy)
-        this.AttributeItem('顺从', this.attributes.obedience)
-        this.AttributeItem('性格', this.attributes.toxicity)
+        this.AttributeItem('亲密', `${this.attributes.intimacy}`)
+        this.AttributeItem('顺从', `${this.attributes.obedience}`)
+        this.AttributeItem('性格', this.personalityLabel)
       }
     }
     .width('100%')
@@ -24,12 +25,12 @@ export struct PetStatusBar {
   }
 
   @Builder
-  AttributeItem(label: string, value: number) {
+  AttributeItem(label: string, value: string) {
     Column({ space: 2 }) {
       Text(label)
         .fontSize(12)
         .fontColor('rgba(255,255,255,0.75)')
-      Text(`${value}`)
+      Text(value)
         .fontSize(13)
         .fontWeight(FontWeight.Bold)
         .fontColor('#FFFFFF')

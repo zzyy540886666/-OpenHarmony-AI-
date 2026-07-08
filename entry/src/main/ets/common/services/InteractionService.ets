@@ -61,7 +61,7 @@ export class InteractionService {
 
   async pet(pet: PetModel): Promise<InteractionResult> {
     const changes: AttributeChanges = this.createChanges(0, this.randomRange(8, 12), 0, this.randomRange(3, 6), 0, 0);
-    const result: InteractionResult = this.buildResult('interact', changes, '呼噜呼噜，我好喜欢你');
+    const result: InteractionResult = this.buildResult('interact', changes, '好舒服啊，最喜欢主人陪我啦。');
     this.applyResultToPet(pet, 'pet', result);
     await this.logInteraction('pet', result);
     return result;
@@ -83,7 +83,7 @@ export class InteractionService {
     const moodDelta: number = Math.min(14, this.randomRange(8, 12) + Math.floor(durationSeconds / 45));
     const energyDelta: number = -Math.max(8, this.randomRange(8, 15) + Math.floor(durationSeconds / 60));
     const changes: AttributeChanges = this.createChanges(0, moodDelta, energyDelta, 4, 0, 0);
-    const result: InteractionResult = this.buildResult('play', changes, `${this.resolveToyName(options.toyId)}太好玩啦，我们再来一次`);
+    const result: InteractionResult = this.buildResult('play', changes, '哈哈，我最喜欢和主人一起玩了，\n好玩。');
     this.applyResultToPet(pet, 'play', result);
     await this.logInteraction('play', result);
     return result;
@@ -115,7 +115,7 @@ export class InteractionService {
 
   async sleep(pet: PetModel): Promise<InteractionResult> {
     const changes: AttributeChanges = this.createChanges(0, 3, 100 - pet.attributes.energy, 0, 0, 0);
-    const result: InteractionResult = this.buildResult('sleep', changes, '晚安主人，我补充好精力再陪你');
+    const result: InteractionResult = this.buildResult('sleep', changes, '我好困啊主人，我先睡了。');
     this.applyResultToPet(pet, 'sleep', result);
     await this.logInteraction('sleep', result);
     return result;
@@ -164,7 +164,7 @@ export class InteractionService {
     pet.actionVersion += 1;
     const actionVersion: number = pet.actionVersion;
     pet.currentAction = result.petReaction;
-    pet.currentSpeech = result.bubbleText.length > 0 ? result.bubbleText : '我会一直陪着你';
+    pet.currentSpeech = result.bubbleText;
     pet.lastInteractionTime = result.timestamp;
     pet.interactionStats.lastInteractionTime = result.timestamp;
     pet.interactionStats.totalInteractions += 1;
@@ -195,7 +195,7 @@ export class InteractionService {
       setTimeout(() => {
         if (pet.actionVersion === actionVersion && pet.currentAction === result.petReaction) {
           pet.currentAction = 'idle';
-          pet.currentSpeech = '主人，我会一直陪着你';
+          pet.currentSpeech = '';
         }
       }, resetDelay);
     }
@@ -235,6 +235,10 @@ export class InteractionService {
   }
 
   private resolveResetDelay(pet: PetModel, action: PetActionType, speechText: string): number {
+    // 金毛由 PetSprite 帧动画驱动回待机：图片两遍→介绍→待机；sleep 停留最后一张不自动回待机
+    if (pet.modelPath.toLowerCase().includes('golden')) {
+      return 0;
+    }
     const minDelayBySpeech: number = this.resolveSpeechMinDisplayDuration(pet, speechText);
     if (action === 'sleep') {
       return Math.max(3500, minDelayBySpeech);
@@ -242,7 +246,10 @@ export class InteractionService {
     if (action === 'chat') {
       return Math.max(2600, minDelayBySpeech);
     }
-    if (action === 'play' || action === 'train' || action === 'bath' || action === 'eat') {
+    if (action === 'eat') {
+      return Math.max(3600, minDelayBySpeech);
+    }
+    if (action === 'play' || action === 'train' || action === 'bath') {
       return Math.max(2800, minDelayBySpeech);
     }
     if (action === 'interact') {

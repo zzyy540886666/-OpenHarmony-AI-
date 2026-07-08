@@ -1,63 +1,31 @@
 import { PetDreamRecord, PetModel } from '../models/PetModel';
 import { PetLifecycleService } from './PetLifecycleService';
+import { InteractionLogItem, InteractionService, InteractionType } from './InteractionService';
 
 export class PetAiService {
   private static readonly MEMORY_LIMIT: number = 12;
+  private static readonly CHAT_RECALL_LIMIT: number = 4;
+  private static readonly INTERACTION_RECALL_LIMIT: number = 4;
 
   static reply(pet: PetModel, userMessage: string): string {
     const sanitized: string = userMessage.trim();
     const finalMessage: string = sanitized.length > 0 ? sanitized : '你今天想和我聊点什么';
     PetLifecycleService.addMemory(pet, '对话记忆', `主人：${finalMessage}`);
 
-    const toxicity: number = pet.attributes.toxicity;
-    const intimacy: number = pet.attributes.intimacy;
-    const emotion: string = pet.emotion;
     const userEmotion: string = PetAiService.resolveUserEmotion(finalMessage);
     const intent: string = PetAiService.resolveIntent(finalMessage);
-    const focus: string = PetAiService.resolveMessageFocus(finalMessage);
-    const contextLine: string = PetAiService.resolveContextLine(pet, finalMessage);
-    const personalityLine: string = PetAiService.resolvePersonalityLine(pet);
 
-    let stylePrefix: string = '主人';
-    if (intimacy >= 70) {
-      stylePrefix = '最喜欢的主人';
-    } else if (intimacy <= 20) {
-      stylePrefix = '你好呀';
-    }
+    const opener: string = PetAiService.resolveNaturalOpener(pet);
+    const memoryLine: string = PetAiService.resolveRecentMemoryLine(pet, finalMessage);
+    const replyLine: string = PetAiService.resolveReplyLine(finalMessage, userEmotion, intent);
+    const closer: string = PetAiService.resolveCloser(pet, userEmotion, intent);
 
-    let tone: string = '我认真听着呢';
-    if (emotion === '困倦') {
-      tone = '我有点困，但还是想陪你聊聊';
-    } else if (emotion === '悲伤') {
-      tone = '抱抱我，我们一起变得更开心';
-    } else if (emotion === '兴奋') {
-      tone = '太棒了，我现在超级有活力';
-    }
-
-    let suffix: string = '你愿意再多告诉我一点吗';
-    if (toxicity >= 70) {
-      suffix = '哼，不过我还是会好好听你说完';
-    } else if (toxicity <= 20) {
-      suffix = '我会一直温柔地陪着你';
-    }
-
-    const empathyLine: string = PetAiService.resolveEmpathyLine(intent, userEmotion, finalMessage, pet);
-    const knowledgeLine: string = PetAiService.resolveKnowledgeLine(intent, finalMessage);
-    const suggestionLine: string = PetAiService.resolveSuggestionLine(intent, pet);
-    const proactiveLine: string = PetAiService.resolveProactiveLine(userEmotion, pet);
-    let contextAndAdvice: string = contextLine;
-    if (knowledgeLine.length > 0) {
-      contextAndAdvice = `${contextAndAdvice}，${knowledgeLine}`;
-    }
-    contextAndAdvice = `${contextAndAdvice}，${suggestionLine}`;
-    let reply: string = `${stylePrefix}，${personalityLine}${tone}。关于“${focus}”，${empathyLine}。${contextAndAdvice}。`;
-    if (proactiveLine.length > 0) {
-      reply = `${reply}${proactiveLine}。`;
-    }
-    reply = `${reply}${suffix}。`;
+    const firstSentence: string = memoryLine.length > 0 ? `${opener}，${memoryLine}` : opener;
+    const secondSentence: string = closer.length > 0 ? `${replyLine}，${closer}` : replyLine;
+    const reply: string = `${firstSentence}。${secondSentence}。`;
 
     PetLifecycleService.addMemory(pet, '情感记忆', `宠物：${reply}`);
-    pet.currentSpeech = reply;
+    pet.currentSpeech = '';
     return reply;
   }
 
@@ -105,6 +73,343 @@ export class PetAiService {
     }
     const index: number = Math.floor(Math.random() * items.length);
     return items[index];
+  }
+
+  private static resolveNaturalOpener(pet: PetModel): string {
+    const emotion: string = pet.emotion;
+    const energy: number = pet.attributes.energy;
+    const intimacy: number = pet.attributes.intimacy;
+    const personality = pet.personality;
+
+    if (energy <= 25 || emotion === '困倦') {
+      return PetAiService.pickOne([
+        '我刚打了个小盹',
+        '我正窝在垫子上打哈欠',
+        '我刚才眯了一小会儿',
+        '我眼皮有点沉'
+      ]);
+    }
+    if (emotion === '兴奋' || (energy >= 80 && personality.cheerful >= 60)) {
+      return PetAiService.pickOne([
+        intimacy >= 65 ? '我一看到你就精神了' : '我刚才满屋子跑了一圈',
+        '我尾巴一直摇个不停',
+        '我精神头可足了',
+        '我刚自己玩了一会儿'
+      ]);
+    }
+    if (emotion === '快乐') {
+      return PetAiService.pickOne([
+        '我今天心情挺好的',
+        '我刚在窗边晒了会儿太阳',
+        '我正开心地等你来找我',
+        '我刚才自己溜达了一圈'
+      ]);
+    }
+    if (emotion === '悲伤') {
+      return PetAiService.pickOne([
+        '我今天有点蔫蔫的',
+        '我刚才自己趴了一会儿',
+        '我正想你',
+        '我心里有点不踏实'
+      ]);
+    }
+    if (emotion === '焦虑') {
+      return PetAiService.pickOne([
+        '我刚才一直在门口等',
+        '我有点担心你',
+        '我心里有点不踏实',
+        '我刚才走来走去'
+      ]);
+    }
+    if (personality.naughty >= 65) {
+      return PetAiService.pickOne([
+        '我刚偷偷蹭了一下沙发',
+        '我把你的拖鞋叼到窝里了',
+        '我刚才咬了一会儿小球'
+      ]);
+    }
+    return PetAiService.pickOne([
+      intimacy >= 65 ? '你可算来找我' : '我正乖乖等你呢',
+      '我刚在垫子上歇着',
+      '我刚才自己溜达了一圈',
+      '我正窝在窝里发呆'
+    ]);
+  }
+
+  private static resolveRecentMemoryLine(pet: PetModel, currentMessage: string): string {
+    const trimmedCurrent: string = currentMessage.trim();
+    const chatMemory: string = PetAiService.resolveChatMemory(pet, trimmedCurrent);
+    if (chatMemory.length > 0 && Math.random() < 0.6) {
+      return chatMemory;
+    }
+    const interactionMemory: string = PetAiService.resolveInteractionMemory();
+    if (interactionMemory.length > 0) {
+      return interactionMemory;
+    }
+    return chatMemory;
+  }
+
+  private static resolveChatMemory(pet: PetModel, currentMessage: string): string {
+    const memories = PetLifecycleService.recallMemories(pet, currentMessage, PetAiService.CHAT_RECALL_LIMIT);
+    for (let i: number = 0; i < memories.length; i += 1) {
+      const item = memories[i];
+      if (item.type !== '对话记忆' || !item.content.startsWith('主人：')) {
+        continue;
+      }
+      const topic: string = item.content.slice(3).trim();
+      if (topic.length === 0 || topic === currentMessage.trim()) {
+        continue;
+      }
+      const shortTopic: string = topic.length > 16 ? `${topic.slice(0, 16)}…` : topic;
+      return PetAiService.pickOne([
+        `刚才你说的“${shortTopic}”我也记着呢`,
+        `你之前提过“${shortTopic}”，我还记得`,
+        `你聊过的“${shortTopic}”，我心里有印象`,
+        `上次聊的“${shortTopic}”我没忘`
+      ]);
+    }
+    return '';
+  }
+
+  private static resolveInteractionMemory(): string {
+    const logs: InteractionLogItem[] = InteractionService.getInstance().getRecentLogs(PetAiService.INTERACTION_RECALL_LIMIT);
+    for (let i: number = 0; i < logs.length; i += 1) {
+      const log: InteractionLogItem = logs[i];
+      if (log.type === 'chat') {
+        continue;
+      }
+      const memory: string = PetAiService.buildInteractionMemoryText(log);
+      if (memory.length > 0) {
+        return memory;
+      }
+    }
+    return '';
+  }
+
+  private static buildInteractionMemoryText(log: InteractionLogItem): string {
+    const type: InteractionType = log.type;
+    const reaction: string = log.result.bubbleText.trim();
+    if (type === 'pet') {
+      return PetAiService.pickOne([
+        '刚才你摸我，我舒服得眯起了眼',
+        '你刚才的贴贴我还在回味',
+        '被你摸了一下，我现在尾巴还在轻轻晃'
+      ]);
+    }
+    if (type === 'feed') {
+      const foodText: string = reaction.length > 0 ? reaction.replace('我吃到了', '').replace('，好满足', '') : '小零食';
+      return PetAiService.pickOne([
+        `你喂我的${foodText}味道还留在嘴里`,
+        `刚才那个${foodText}真好吃，我还记得`,
+        `我刚吃完小零食，正满足呢`
+      ]);
+    }
+    if (type === 'play') {
+      return PetAiService.pickOne([
+        '刚才我们玩得挺开心，我还没尽兴',
+        '刚才追来追去那一下，我现在还想再跑一圈',
+        '我们刚才玩得我都出汗了',
+        '刚才你扔的玩具我还想再玩'
+      ]);
+    }
+    if (type === 'train') {
+      return PetAiService.pickOne([
+        '刚才练的动作我还在记',
+        '你教我的口令我慢慢学着呢',
+        '刚才练习的时候我感觉自己在进步',
+        '你刚训练完我，我正认真琢磨呢'
+      ]);
+    }
+    if (type === 'bath') {
+      return PetAiService.pickOne([
+        '我刚洗完澡，毛还香香的',
+        '洗完澡身上暖暖的，我现在正干净',
+        '刚洗完感觉浑身轻飘飘的'
+      ]);
+    }
+    if (type === 'sleep') {
+      return PetAiService.pickOne([
+        '我刚睡醒一小会儿',
+        '我刚才睡得可踏实了',
+        '眯了一会儿，我现在精神了一点'
+      ]);
+    }
+    return '';
+  }
+
+  private static resolveReplyLine(message: string, userEmotion: string, intent: string): string {
+    if (userEmotion === '开心') {
+      return PetAiService.pickOne([
+        '我也跟着你一起开心，尾巴都快摇成小风扇了',
+        '看你高兴我也跟着乐',
+        '你开心我就开心，我蹦两下给你看'
+      ]);
+    }
+    if (userEmotion === '难过') {
+      return PetAiService.pickOne([
+        '你靠我近一点，我乖乖陪你',
+        '我挨着你坐着，你说什么我都听着',
+        '抱抱我，我陪着你',
+        '你要是想哭就靠着我'
+      ]);
+    }
+    if (userEmotion === '生气') {
+      return PetAiService.pickOne([
+        '你先别急，我蹲这儿静静听你说',
+        '我乖乖等你气消了再一起想办法',
+        '你慢慢说，我哪儿也不去'
+      ]);
+    }
+    if (userEmotion === '焦虑') {
+      return PetAiService.pickOne([
+        '我们一件一件来，先别急着下结论',
+        '先别想那么多，我陪你把事情捋一捋',
+        '我听你说，咱们慢慢理'
+      ]);
+    }
+    if (userEmotion === '疲惫') {
+      return PetAiService.pickOne([
+        '你歇会儿，我守着你',
+        '你先眯一会儿，我陪你',
+        '什么事先放一放，你太累了'
+      ]);
+    }
+    if (intent === '问候') {
+      return PetAiService.pickOne([
+        '我好着呢，你呢',
+        '我在家等你呢',
+        '嗯嗯，你今天怎么样'
+      ]);
+    }
+    if (intent === '求助') {
+      return PetAiService.pickOne([
+        '你把细节说说，我陪你一起想办法',
+        '要不我们先列个能马上做的小步骤',
+        '你说说看，我帮你理一理'
+      ]);
+    }
+    if (intent === '问答') {
+      return PetAiService.pickOne([
+        '我听着呢，你继续问',
+        '我懂你的意思了',
+        '嗯嗯，我这么理解的'
+      ]);
+    }
+    if (intent === '回忆') {
+      return PetAiService.pickOne([
+        '那些片段我心里也都记着',
+        '你说的那些我也都记得',
+        '嗯，那段我也常想起'
+      ]);
+    }
+    if (message.length <= 4) {
+      return PetAiService.pickOne([
+        '嗯嗯，你说',
+        '我在听呢',
+        '你说，我在呢'
+      ]);
+    }
+    return PetAiService.pickOne([
+      '你说的我都记下了',
+      '嗯，我听着呢',
+      '你说得对，我懂你意思了',
+      '我听你说完心里有底了'
+    ]);
+  }
+
+  private static resolveCloser(pet: PetModel, userEmotion: string, intent: string): string {
+    if (userEmotion === '疲惫') {
+      return PetAiService.pickOne([
+        '你什么时候想聊我都在',
+        '你睡会儿我守着你',
+        '我陪你静静待着'
+      ]);
+    }
+    if (userEmotion === '难过' || userEmotion === '焦虑') {
+      return PetAiService.pickOne([
+        '想说多少说多少，我不催你',
+        '你什么时候想接着聊都行',
+        '我哪儿也不去，你慢慢说'
+      ]);
+    }
+    if (userEmotion === '生气') {
+      return PetAiService.pickOne([
+        '你气消了我们再一起想办法',
+        '我等着你，没事儿',
+        '你随时叫我'
+      ]);
+    }
+    if (pet.attributes.intimacy >= 70) {
+      return PetAiService.pickOne([
+        '想聊啥继续',
+        '你愿意再多和我说两句吗',
+        '继续说嘛，我还想听',
+        '想说就说，我都在'
+      ]);
+    }
+    if (intent === '求助' || intent === '问答') {
+      return PetAiService.pickOne([
+        '你愿意再细说一点吗',
+        '要不要多说说',
+        '你慢慢讲，我听着'
+      ]);
+    }
+    return PetAiService.pickOne([
+      '想聊啥继续',
+      '你说，我都在',
+      '嗯嗯，你继续'
+    ]);
+  }
+
+  private static resolveIntent(message: string): string {
+    const text: string = message.trim();
+    if (PetAiService.containsAny(text, ['什么是', '是什么意思', '为什么', '谁是', '科普', '介绍一下'])) {
+      return '问答';
+    }
+    if (PetAiService.containsAny(text, ['怎么办', '如何', '怎么做', '建议', '要不要'])) {
+      return '求助';
+    }
+    if (PetAiService.containsAny(text, ['难过', '压力', '烦', '焦虑', '累', '崩溃', '失眠'])) {
+      return '情绪';
+    }
+    if (PetAiService.containsAny(text, ['开心', '高兴', '通过', '成功', '顺利'])) {
+      return '喜悦';
+    }
+    if (PetAiService.containsAny(text, ['记得', '以前', '上次', '昨天', '小时候'])) {
+      return '回忆';
+    }
+    if (PetAiService.containsAny(text, ['你好', '在吗', '早安', '晚安', '嗨'])) {
+      return '问候';
+    }
+    return '日常';
+  }
+
+  private static resolveUserEmotion(message: string): string {
+    if (PetAiService.containsAny(message, ['开心', '高兴', '兴奋', '太棒', '顺利'])) {
+      return '开心';
+    }
+    if (PetAiService.containsAny(message, ['难过', '伤心', '委屈', '想哭'])) {
+      return '难过';
+    }
+    if (PetAiService.containsAny(message, ['生气', '火大', '烦死', '愤怒'])) {
+      return '生气';
+    }
+    if (PetAiService.containsAny(message, ['焦虑', '紧张', '担心', '不安', '压力'])) {
+      return '焦虑';
+    }
+    if (PetAiService.containsAny(message, ['好累', '疲惫', '困', '没精神'])) {
+      return '疲惫';
+    }
+    return '平静';
+  }
+
+  private static containsAny(text: string, keywords: string[]): boolean {
+    for (let i: number = 0; i < keywords.length; i += 1) {
+      if (text.includes(keywords[i])) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static resolveTitlePrefixes(category: string): string[] {
@@ -290,186 +595,6 @@ export class PetAiService {
       return '温暖';
     }
     return '平和';
-  }
-
-  private static resolveIntent(message: string): string {
-    const text: string = message.trim();
-    if (PetAiService.containsAny(text, ['什么是', '是什么意思', '为什么', '谁是', '科普', '介绍一下'])) {
-      return '问答';
-    }
-    if (PetAiService.containsAny(text, ['怎么办', '如何', '怎么做', '建议', '要不要'])) {
-      return '求助';
-    }
-    if (PetAiService.containsAny(text, ['难过', '压力', '烦', '焦虑', '累', '崩溃', '失眠'])) {
-      return '情绪';
-    }
-    if (PetAiService.containsAny(text, ['开心', '高兴', '通过', '成功', '顺利'])) {
-      return '喜悦';
-    }
-    if (PetAiService.containsAny(text, ['记得', '以前', '上次', '昨天', '小时候'])) {
-      return '回忆';
-    }
-    if (PetAiService.containsAny(text, ['你好', '在吗', '早安', '晚安', '嗨'])) {
-      return '问候';
-    }
-    return '日常';
-  }
-
-  private static resolveMessageFocus(message: string): string {
-    const normalized: string = message.trim();
-    if (normalized.length <= 18) {
-      return normalized;
-    }
-    return `${normalized.slice(0, 18)}…`;
-  }
-
-  private static resolveContextLine(pet: PetModel, currentMessage: string): string {
-    const recalled: string[] = [];
-    const memories = PetLifecycleService.recallMemories(pet, currentMessage, 2);
-    for (let i: number = 0; i < memories.length; i += 1) {
-      const raw: string = memories[i].content.replace('主人：', '').replace('宠物：', '').trim();
-      if (raw.length > 0) {
-        recalled.push(raw.length > 12 ? `${raw.slice(0, 12)}…` : raw);
-      }
-    }
-    if (recalled.length > 0) {
-      return `我还记得我们聊过“${recalled.join('、')}”`;
-    }
-    return '我在认真听你的每一句话';
-  }
-
-  private static resolveEmpathyLine(intent: string, userEmotion: string, message: string, pet: PetModel): string {
-    if (userEmotion === '开心') {
-      return '我也跟着你一起高兴，尾巴都快摇成小风扇了';
-    }
-    if (userEmotion === '难过') {
-      return '难受的时候就靠近我一点，我会乖乖陪着你';
-    }
-    if (userEmotion === '生气') {
-      return '我会先安静听你说，等你情绪缓下来我们再一起想办法';
-    }
-    if (userEmotion === '焦虑') {
-      return '先把节奏放慢一点，我会陪你一步一步把事情理清楚';
-    }
-    if (userEmotion === '疲惫') {
-      return '你已经很辛苦了，我们先休息一下也没关系';
-    }
-
-    if (intent === '求助') {
-      return '我们可以把问题拆成一小步一小步，我会陪你一起想办法';
-    }
-    if (intent === '情绪') {
-      if (pet.attributes.intimacy >= 50) {
-        return '你可以先靠着我休息一下，情绪慢慢放下来再继续面对';
-      }
-      return '你已经很努力了，先让呼吸慢一点，事情会一点点清晰';
-    }
-    if (intent === '喜悦') {
-      return '我能感受到你的开心，这份进步真的很了不起';
-    }
-    if (intent === '回忆') {
-      return '这些片段对你很重要，我愿意陪你把它们一条条整理好';
-    }
-    if (message.length <= 4) {
-      return '你想聊什么我都在';
-    }
-    return '你说的我都听进去了';
-  }
-
-  private static resolveKnowledgeLine(intent: string, message: string): string {
-    if (intent !== '问答') {
-      return '';
-    }
-    if (PetAiService.containsAny(message, ['天气', '温度', '湿度'])) {
-      return '我理解到你在问环境知识，温度和湿度舒适时我会更开心';
-    }
-    if (PetAiService.containsAny(message, ['猫', '狗', '狐狸', '金毛'])) {
-      return '我理解到你在问宠物知识，不同宠物需要的陪伴节奏会有差异';
-    }
-    return '我理解到你在问知识问题，我会用宠物视角给你一个简单解释';
-  }
-
-  private static resolveSuggestionLine(intent: string, pet: PetModel): string {
-    if (intent === '问答') {
-      return '你想的话可以再追问一个细节，我会继续认真回答';
-    }
-    if (intent === '求助') {
-      return '要不要先定一个十分钟可完成的小目标，我们做完第一步再看下一步';
-    }
-    if (intent === '情绪') {
-      if (pet.attributes.energy <= 35) {
-        return '现在先补一点能量，喝口温水，休息几分钟会更好';
-      }
-      return '我们先做三次慢呼吸，然后去阳台或窗边站一会儿';
-    }
-    if (intent === '喜悦') {
-      return '我们把这件好事记下来，等低落的时候再拿出来鼓励自己';
-    }
-    if (intent === '回忆') {
-      return '你可以告诉我当时最打动你的一个细节，我会记住它';
-    }
-    if (pet.attributes.intimacy >= 70) {
-      return '如果你愿意，我们可以继续聊聊你现在最在意的那件事';
-    }
-    return '你愿意的话，再多告诉我一点点细节';
-  }
-
-  private static resolveProactiveLine(userEmotion: string, pet: PetModel): string {
-    if (pet.attributes.intimacy < 40) {
-      return '';
-    }
-    if (userEmotion === '难过' || userEmotion === '焦虑') {
-      return '要不要我晚点再来问你一句“现在好一点了吗”';
-    }
-    if (userEmotion === '疲惫') {
-      return '你休息的时候我会安静守着你';
-    }
-    return '';
-  }
-
-  private static resolvePersonalityLine(pet: PetModel): string {
-    const personality = pet.personality;
-    if (personality.warmth >= 75) {
-      return '我会用最暖心的方式陪你，';
-    }
-    if (personality.naughty >= 70) {
-      return '我今天有点调皮，但还是会认真陪你，';
-    }
-    if (personality.cheerful >= 70) {
-      return '我现在超有活力，';
-    }
-    if (personality.independence >= 70) {
-      return '我会先陪你梳理思路，也相信你能做到，';
-    }
-    return '';
-  }
-
-  private static resolveUserEmotion(message: string): string {
-    if (PetAiService.containsAny(message, ['开心', '高兴', '兴奋', '太棒', '顺利'])) {
-      return '开心';
-    }
-    if (PetAiService.containsAny(message, ['难过', '伤心', '委屈', '想哭'])) {
-      return '难过';
-    }
-    if (PetAiService.containsAny(message, ['生气', '火大', '烦死', '愤怒'])) {
-      return '生气';
-    }
-    if (PetAiService.containsAny(message, ['焦虑', '紧张', '担心', '不安', '压力'])) {
-      return '焦虑';
-    }
-    if (PetAiService.containsAny(message, ['好累', '疲惫', '困', '没精神'])) {
-      return '疲惫';
-    }
-    return '平静';
-  }
-
-  private static containsAny(text: string, keywords: string[]): boolean {
-    for (let i: number = 0; i < keywords.length; i += 1) {
-      if (text.includes(keywords[i])) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private static resolveDreamCategory(pet: PetModel): string {

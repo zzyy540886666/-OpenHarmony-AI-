@@ -1,5 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { PetModel } from '../common/models/PetModel';
+import { PetStore } from '../common/services/PetStore';
 
 @Entry
 @Component
@@ -197,8 +198,9 @@ struct AddPetNamePage {
           .onClick(() => {
             if (this.petNameInput.trim().length > 0) {
               let newPet = new PetModel(this.petNameInput.trim(), this.petBreedName, this.petImage, this.petModelPath);
-              AppStorage.setOrCreate('currentPet', newPet);
-              
+              // 入列表并设为当前选中宠物（保留之前已添加的所有宠物）
+              PetStore.addPet(newPet);
+
               // 路由回宠物档案页面，并传递信息
               // 注意：为了清空历史页面栈，或者返回到特定页面并带参数
               router.clear(); // 清空栈（可选，取决于产品需求，通常可以用 router.replaceUrl 或 router.back() 方案）

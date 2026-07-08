@@ -1,5 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { PetModel } from '../common/models/PetModel';
+import { PetStore } from '../common/services/PetStore';
 
 type PersonalityDimensionKey = 'cheerful' | 'independence' | 'curiosity' | 'naughty' | 'warmth';
 
@@ -24,11 +25,31 @@ class StageExplainDisplay {
 @Component
 struct PetProfilePage {
   @StorageLink('currentPet') pet: PetModel = new PetModel('小黄鸭', '宠物', $r('app.media.pet_duck_full'), 'duck_default');
+  @StorageLink('petList') petList: PetModel[] = [];
+  @StorageLink('currentPetIndex') currentPetIndex: number = 0;
   @State currentIndex: number = 0;
   @State btnScaleAdd: number = 1;
   @State btnScaleDetail: number = 1;
   @State btnScaleRecord: number = 1;
   @State backBtnScale: number = 1;
+
+  aboutToAppear(): void {
+    // 初始化宠物列表与当前选中索引
+    this.petList = PetStore.getList();
+    this.currentPetIndex = PetStore.getCurrentIndex();
+  }
+
+  private isPetSelected(index: number): boolean {
+    return this.currentPetIndex === index;
+  }
+
+  private selectPet(index: number): void {
+    if (index === this.currentPetIndex) {
+      return;
+    }
+    PetStore.switchByIndex(index);
+    // currentPetIndex 与 pet 由 @StorageLink 自动同步刷新
+  }
 
   private hasPet(): boolean {
     return this.pet.name.trim().length > 0;
@@ -199,6 +220,76 @@ struct PetProfilePage {
   }
 
   @Builder
+  private PetSelector() {
+    Scroll() {
+      Row({ space: 12 }) {
+        ForEach(this.petList, (item: PetModel, index: number) => {
+          Column({ space: 6 }) {
+            Stack() {
+              Image(item.image)
+                .width(56)
+                .height(56)
+                .objectFit(ImageFit.Cover)
+                .borderRadius(28);
+            }
+            .width(56)
+            .height(56)
+            .borderRadius(28)
+            .border({
+              width: this.isPetSelected(index) ? 2 : 0,
+              color: '#1B85F3'
+            })
+            .onClick(() => {
+              this.selectPet(index);
+            })
+            .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 });
+
+            Text(item.name)
+              .fontSize(12)
+              .fontColor(this.isPetSelected(index) ? '#1B85F3' : '#ECEFF2')
+              .fontWeight(this.isPetSelected(index) ? 600 : 400)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis });
+          }
+          .width(72)
+          .alignItems(HorizontalAlign.Center);
+        }, (item: PetModel, index: number) => `${index}-${item.name}`);
+
+        // 末尾「新增宠物」入口
+        Column({ space: 6 }) {
+          Stack() {
+            Image($r('app.media.ic_add'))
+              .width(20)
+              .height(20);
+          }
+          .width(56)
+          .height(56)
+          .borderRadius(28)
+          .backgroundColor('rgba(8, 148, 189, 0.18)')
+          .border({ width: 1, color: 'rgba(143, 217, 239, 0.45)', style: BorderStyle.Dashed })
+          .onClick(() => {
+            router.pushUrl({ url: 'pages/AddPetPage' });
+          })
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 });
+
+          Text('新增宠物')
+            .fontSize(12)
+            .fontColor('#8FD9EF');
+        }
+        .width(72)
+        .alignItems(HorizontalAlign.Center);
+      }
+      .padding({ left: 4, right: 12 })
+      .height(80)
+      .alignItems(VerticalAlign.Center);
+    }
+    .scrollable(ScrollDirection.Horizontal)
+    .scrollBar(BarState.Off)
+    .width('100%')
+    .height(80);
+  }
+
+  @Builder
   private TabButton(title: string, index: number) {
     Column({ space: 4 }) {
       Text(title)
@@ -225,6 +316,8 @@ struct PetProfilePage {
   @Builder
   private PetInfoView() {
     Column({ space: 18 }) {
+      this.PetSelector();
+
       Row() {
         Image(this.pet.image)
           .width(96)
@@ -279,28 +372,6 @@ struct PetProfilePage {
       .backgroundColor('#062137')
       .borderRadius(16)
       .padding(16);
-
-      Button('新增宠物')
-        .type(ButtonType.Normal)
-        .width('100%')
-        .height(44)
-        .backgroundColor('#0894BD')
-        .fontColor('#FFFFFF')
-        .fontSize(14)
-        .borderRadius(12)
-        .scale({ x: this.btnScaleAdd, y: this.btnScaleAdd })
-        .animation({ duration: 150 })
-        .onTouch((event: TouchEvent) => {
-          if (event.type === TouchType.Down) {
-            this.btnScaleAdd = 0.95;
-          }
-          if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-            this.btnScaleAdd = 1;
-          }
-        })
-        .onClick(() => {
-          router.pushUrl({ url: 'pages/AddPetPage' });
-        });
     }
     .width('100%');
   }
